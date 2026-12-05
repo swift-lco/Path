@@ -89,6 +89,15 @@ public struct PathWalker {
         try measuredWalk().entries
     }
 
+    /// The root as an entry (depth 0, a directory).
+    var rootEntry: PathWalkEntry {
+        makeEntry(
+            url: root,
+            depth: 0,
+            type: .directory
+        )
+    }
+
     /// The walk's entries, and the directories its configuration held back
     /// (`skippingDirectories`, `boundaries`).
     public func report() throws -> PathWalkReport {

@@ -1,3 +1,5 @@
+import Foundation
+
 extension PathAccessPolicy {
     /// The deny rule that covers `directory` and everything below it, if
     /// one does: a `component` rule matches every descendant too, and no
@@ -60,11 +62,13 @@ extension PathAccessScope {
 }
 
 public extension PathAccessController.ScanAPI {
-    /// Every entry under a root the policy allows. Subtrees a deny rule
-    /// covers are held back during the walk (never listed); other denied
-    /// entries are left out afterwards. Both are reported in `held` as
-    /// `.withheld`, with the rule's reason.
+    /// Every entry under a root (or under `start`, a directory inside it)
+    /// the policy allows, rules applying relative to the root. Subtrees a
+    /// deny rule covers are held back during the walk (never listed); other
+    /// denied entries are left out afterwards. Both are reported in `held`
+    /// as `.withheld`, with the rule's reason; so is a denied `start`.
     func walk(
+        from start: URL? = nil,
         rootIdentifier: PathAccessRootIdentifier? = nil,
         configuration: PathWalkConfiguration = .init()
     ) throws -> PathWalkReport {
@@ -72,13 +76,43 @@ public extension PathAccessController.ScanAPI {
             identifier: rootIdentifier
         )
         let scope = root.scope
-
-        let report = try PathWalker(
-            root: root.rootURL,
+        let walker = PathWalker(
+            root: start ?? root.rootURL,
             configuration: configuration,
             policy: scope.walkPolicy
         )
-        .report()
+
+        if let start {
+            let (path, _) = try scope.locate(
+                start,
+                type: .directory
+            )
+
+            if !path.relative.segments.isEmpty {
+                let evaluation = scope.evaluate(
+                    path,
+                    type: .directory
+                )
+
+                if evaluation.isDenied {
+                    return .init(
+                        entries: [],
+                        held: [
+                            .init(
+                                entry: walker.rootEntry,
+                                reason: .withheld(
+                                    evaluation.matchedRule.map {
+                                        $0.reason ?? $0.matcher.summary
+                                    }
+                                )
+                            ),
+                        ]
+                    )
+                }
+            }
+        }
+
+        let report = try walker.report()
 
         var entries: [PathWalkEntry] = []
         var held = report.held

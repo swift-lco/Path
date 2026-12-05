@@ -158,4 +158,30 @@ func test_path_access_walk_reports_withheld() throws {
             && held.contains { $0.0 == "signing.pem" },
         "env pruned and the key left out, both reported: \(held)"
     )
+
+    let controller = PathAccessController.project(
+        scope: scope
+    )
+    let sources = try controller.scans.walk(
+        from: root.appendingPathComponent("Sources"),
+        configuration: .init(
+            emitDirectories: false
+        )
+    )
+
+    try expect(
+        sources.entries.map(\.url.lastPathComponent) == ["main.swift"]
+            && sources.held.map(\.entry.url.lastPathComponent) == ["signing.pem"],
+        "a walk from a directory inside the root keeps the root's policy: \(sources)"
+    )
+
+    let inside = try controller.scans.walk(
+        from: root.appendingPathComponent("env/keys")
+    )
+
+    try expect(
+        inside.entries.isEmpty
+            && inside.held.map(\.reason) == [.withheld("Secrets.")],
+        "a walk starting inside a denied subtree reads nothing and says why: \(inside)"
+    )
 }
