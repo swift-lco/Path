@@ -85,3 +85,77 @@ func test_path_access_scan_withholds_denied() throws {
     } catch PathAccessError.denied {
     }
 }
+
+/// An access-controlled walk prunes a subtree a component deny rule covers
+/// (never listing it), leaves out other denied entries, and reports both
+/// with the rule's reason.
+func test_path_access_walk_reports_withheld() throws {
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory
+        .appendingPathComponent(
+            "PathWalkWithheld-\(UUID().uuidString)",
+            isDirectory: true
+        )
+
+    defer {
+        try? fileManager.removeItem(
+            at: root
+        )
+    }
+
+    for file in [
+        "Sources/main.swift",
+        "env/keys/secret.txt",
+        "Sources/signing.pem",
+    ] {
+        let url = root.appendingPathComponent(
+            file
+        )
+        try fileManager.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("x".utf8).write(
+            to: url
+        )
+    }
+
+    let scope = try PathAccessScope(
+        root: root
+    )
+    .withPolicy(
+        PathAccessPolicy.defaults.workspace.prepending(
+            [
+                .denyComponent(
+                    "env",
+                    reason: "Secrets."
+                ),
+            ]
+        )
+    )
+    let report = try PathAccessController.project(
+        scope: scope
+    )
+    .scans
+    .walk(
+        configuration: .init(
+            emitDirectories: false
+        )
+    )
+
+    let listed = report.entries.map(\.url.lastPathComponent)
+    let held = report.held.map {
+        ($0.entry.url.lastPathComponent, $0.reason)
+    }
+
+    try expect(
+        listed == ["main.swift"],
+        "only allowed files listed: \(listed)"
+    )
+    try expect(
+        held.count == 2
+            && held.contains { $0.0 == "env" && $0.1 == .withheld("Secrets.") }
+            && held.contains { $0.0 == "signing.pem" },
+        "env pruned and the key left out, both reported: \(held)"
+    )
+}

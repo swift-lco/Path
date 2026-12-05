@@ -1077,11 +1077,15 @@ func test_path_walker() throws {
         "walker maxDepth preserves current depth semantics"
     )
 
+    let pruneNested: PathWalkPruning = { entry in
+        entry.url.lastPathComponent == "nested"
+            ? .withhold(reason: "fixture")
+            : .enter
+    }
+
     let skipped = try PathWalker(
         root: fixture.root,
-        configuration: .init(
-            skippingDirectories: ["nested"]
-        )
+        pruning: pruneNested
     )
     .walk()
 
@@ -1115,16 +1119,14 @@ func test_path_walker() throws {
 
     let skippedReport = try PathWalker(
         root: fixture.root,
-        configuration: .init(
-            skippingDirectories: ["nested"]
-        )
+        pruning: pruneNested
     )
     .report()
 
     try expect(
-        skippedReport.held.map(\.directory.url.standardizedFileURL) == [fixture.nested.standardizedFileURL]
-            && skippedReport.held.map(\.reason) == [.skipped]
-            && skippedReport.held.first?.directory.depth == 2,
+        skippedReport.held.map(\.entry.url.standardizedFileURL) == [fixture.nested.standardizedFileURL]
+            && skippedReport.held.map(\.reason) == [.withheld("fixture")]
+            && skippedReport.held.first?.entry.depth == 2,
         "walker reports a skipped directory it found and did not enter"
     )
 
@@ -1137,7 +1139,7 @@ func test_path_walker() throws {
     .report()
 
     try expect(
-        boundedReport.held.map(\.directory.url.standardizedFileURL) == [fixture.alpha.standardizedFileURL]
+        boundedReport.held.map(\.entry.url.standardizedFileURL) == [fixture.alpha.standardizedFileURL]
             && boundedReport.held.map(\.reason) == [.boundary("child.txt")],
         "walker reports a boundary directory and the entry that made it one"
     )
@@ -1145,9 +1147,9 @@ func test_path_walker() throws {
     let shallowSkip = try PathWalker(
         root: fixture.root,
         configuration: .init(
-            maxDepth: 1,
-            skippingDirectories: ["nested"]
-        )
+            maxDepth: 1
+        ),
+        pruning: pruneNested
     )
     .report()
 
@@ -1480,6 +1482,7 @@ func run_path_tests() throws {
     try test_ancestor_resolving_upwards()
     try test_path_error_semantics()
     try test_path_access_scan_withholds_denied()
+    try test_path_access_walk_reports_withheld()
 }
 
 do {

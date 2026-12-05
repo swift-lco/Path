@@ -51,13 +51,16 @@ public struct PathWalker {
     public let root: URL
     public let configuration: PathWalkConfiguration
     public let fileSystem: FileSystem
+    /// Consulted for every directory below the root before it is entered.
+    public let pruning: PathWalkPruning?
 
     private let rootPath: StandardPath
 
     public init(
         root: URL,
         configuration: PathWalkConfiguration = .init(),
-        fileSystem: FileSystem = .default
+        fileSystem: FileSystem = .default,
+        pruning: PathWalkPruning? = nil
     ) {
         let standardizedRoot =
             root.standardizedFileURL
@@ -70,6 +73,9 @@ public struct PathWalker {
 
         self.fileSystem =
             fileSystem
+
+        self.pruning =
+            pruning
 
         self.rootPath =
             StandardPath(
@@ -266,7 +272,7 @@ public struct PathWalker {
         return .init(
             entries: sorted,
             held: held.sorted {
-                $0.directory.url.path < $1.directory.url.path
+                $0.entry.url.path < $1.entry.url.path
             },
             statistics: .init(
                 totalDuration:
@@ -308,13 +314,36 @@ private extension PathWalker {
                 ? []
                 : .skipsHiddenFiles
 
-        let children =
-            try fileSystem
-            .directory
-            .entries(
-                parent.url,
-                options: enumerationOptions
+        let children: [FileSystemEntry]
+
+        do {
+            children =
+                try fileSystem
+                .directory
+                .entries(
+                    parent.url,
+                    options: enumerationOptions
+                )
+        } catch {
+            guard configuration.holdsUnreadable,
+                  parent.source_url != root
+            else {
+                throw error
+            }
+
+            held.append(
+                .init(
+                    entry: makeEntry(
+                        url: parent.url,
+                        depth: depth,
+                        type: .directory
+                    ),
+                    reason: .unreadable
+                )
             )
+
+            return []
+        }
 
         timings.directoryEnumerationDuration +=
             Date().timeIntervalSince(
@@ -382,7 +411,7 @@ private extension PathWalker {
         if let marker {
             held.append(
                 .init(
-                    directory: makeEntry(
+                    entry: makeEntry(
                         url: parent.url,
                         depth: depth,
                         type: .directory
@@ -396,25 +425,6 @@ private extension PathWalker {
             let child =
                 childEntry.url
 
-            if childEntry.kind == .directory || childEntry.kind == .symlink {
-                if configuration.skippingDirectories.contains(
-                    child.lastPathComponent
-                ) {
-                    if configuration.maxDepth.map({ depth < $0 }) ?? true {
-                        held.append(
-                            .init(
-                                directory: makeEntry(
-                                    url: child,
-                                    depth: depth + 1,
-                                    type: .directory
-                                ),
-                                reason: .skipped
-                            )
-                        )
-                    }
-                    continue
-                }
-            }
 
             let targetURL: URL
             let targetKind: FileKind
@@ -466,6 +476,27 @@ private extension PathWalker {
             case .directory:
                 guard !atBoundary else {
                     continue
+                }
+
+                // Beyond `maxDepth` the walk never reaches it: nothing to decide.
+                if let pruning,
+                   configuration.maxDepth.map({ depth < $0 }) ?? true {
+                    let entry = makeEntry(
+                        url: child,
+                        depth: depth + 1,
+                        type: .directory
+                    )
+
+                    if case .withhold(let reason) = pruning(entry) {
+                        held.append(
+                            .init(
+                                entry: entry,
+                                reason: .withheld(reason)
+                            )
+                        )
+
+                        continue
+                    }
                 }
 
                 discovered.append(
