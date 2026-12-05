@@ -1077,15 +1077,15 @@ func test_path_walker() throws {
         "walker maxDepth preserves current depth semantics"
     )
 
-    let pruneNested: PathWalkPruning = { entry in
+    let pruneNested = PathWalkPolicy { entry in
         entry.url.lastPathComponent == "nested"
-            ? .withhold(reason: "fixture")
-            : .enter
+            ? .withheld("fixture")
+            : nil
     }
 
     let skipped = try PathWalker(
         root: fixture.root,
-        pruning: pruneNested
+        policy: pruneNested
     )
     .walk()
 
@@ -1119,7 +1119,7 @@ func test_path_walker() throws {
 
     let skippedReport = try PathWalker(
         root: fixture.root,
-        pruning: pruneNested
+        policy: pruneNested
     )
     .report()
 
@@ -1149,7 +1149,7 @@ func test_path_walker() throws {
         configuration: .init(
             maxDepth: 1
         ),
-        pruning: pruneNested
+        policy: pruneNested
     )
     .report()
 

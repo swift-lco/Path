@@ -2,7 +2,7 @@
 /// client can say what it left out and why.
 public struct PathWalkHold: Sendable, Codable, Equatable {
     public enum Reason: Sendable, Codable, Equatable {
-        /// Withheld by the walker's pruning (for an access-controlled walk,
+        /// Withheld by the walk's policy (for an access-controlled walk,
         /// a deny rule; its reason): a directory is not entered, a file not emitted.
         case withheld(String?)
         /// Holds an entry named in `boundaries` (that name): its own entries
@@ -25,16 +25,18 @@ public struct PathWalkHold: Sendable, Codable, Equatable {
     }
 }
 
-/// Whether a walk enters a directory it found below its root.
-public enum PathWalkPruneDecision: Sendable, Equatable {
-    case enter
-    /// Not entered nor emitted; held back with this reason.
-    case withhold(reason: String?)
-}
+/// Which directories below the root a walk holds back, decided as it goes:
+/// a held directory is never listed (unlike filtering results afterwards).
+public struct PathWalkPolicy: Sendable {
+    let hold: @Sendable (PathWalkEntry) -> PathWalkHold.Reason?
 
-/// Decides per directory, during the walk, so a pruned subtree is never
-/// listed (unlike filtering the results afterwards).
-public typealias PathWalkPruning = @Sendable (PathWalkEntry) -> PathWalkPruneDecision
+    /// `hold` returns why a directory is held back, or nil to enter it.
+    public init(
+        _ hold: @escaping @Sendable (PathWalkEntry) -> PathWalkHold.Reason?
+    ) {
+        self.hold = hold
+    }
+}
 
 /// Everything a walk emitted, and what it held back.
 public struct PathWalkReport: Sendable, Codable, Equatable {

@@ -52,7 +52,7 @@ public struct PathWalker {
     public let configuration: PathWalkConfiguration
     public let fileSystem: FileSystem
     /// Consulted for every directory below the root before it is entered.
-    public let pruning: PathWalkPruning?
+    public let policy: PathWalkPolicy?
 
     private let rootPath: StandardPath
 
@@ -60,7 +60,7 @@ public struct PathWalker {
         root: URL,
         configuration: PathWalkConfiguration = .init(),
         fileSystem: FileSystem = .default,
-        pruning: PathWalkPruning? = nil
+        policy: PathWalkPolicy? = nil
     ) {
         let standardizedRoot =
             root.standardizedFileURL
@@ -74,8 +74,8 @@ public struct PathWalker {
         self.fileSystem =
             fileSystem
 
-        self.pruning =
-            pruning
+        self.policy =
+            policy
 
         self.rootPath =
             StandardPath(
@@ -479,7 +479,7 @@ private extension PathWalker {
                 }
 
                 // Beyond `maxDepth` the walk never reaches it: nothing to decide.
-                if let pruning,
+                if let policy,
                    configuration.maxDepth.map({ depth < $0 }) ?? true {
                     let entry = makeEntry(
                         url: child,
@@ -487,11 +487,11 @@ private extension PathWalker {
                         type: .directory
                     )
 
-                    if case .withhold(let reason) = pruning(entry) {
+                    if let reason = policy.hold(entry) {
                         held.append(
                             .init(
                                 entry: entry,
-                                reason: .withheld(reason)
+                                reason: reason
                             )
                         )
 
