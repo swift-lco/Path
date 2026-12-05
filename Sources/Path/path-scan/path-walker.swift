@@ -25,6 +25,7 @@ struct PathWalkStatistics {
 
 struct PathWalkMeasuredResult {
     let entries: [PathWalkEntry]
+    let held: [PathWalkHold]
     let statistics: PathWalkStatistics
 }
 
@@ -82,6 +83,16 @@ public struct PathWalker {
         try measuredWalk().entries
     }
 
+    /// The walk's entries, and the directories its configuration held back
+    /// (`skippingDirectories`, `boundaries`).
+    public func report() throws -> PathWalkReport {
+        let result = try measuredWalk()
+        return .init(
+            entries: result.entries,
+            held: result.held
+        )
+    }
+
     func measuredWalk() throws -> PathWalkMeasuredResult {
         let startedAt = Date()
 
@@ -90,6 +101,7 @@ public struct PathWalker {
 
         var directory_is_empty: [URL: Bool] = [:]
         var out: [PathWalkEntry] = []
+        var held: [PathWalkHold] = []
 
         let inspectedRoot = fileSystem.resolve(
             root
@@ -111,6 +123,7 @@ public struct PathWalker {
         guard rootMetadata.existed else {
             return .init(
                 entries: [],
+                held: [],
                 statistics: .init(
                     totalDuration:
                         Date().timeIntervalSince(
@@ -142,6 +155,7 @@ public struct PathWalker {
 
             return .init(
                 entries: out,
+                held: [],
                 statistics: .init(
                     totalDuration:
                         Date().timeIntervalSince(
@@ -171,8 +185,10 @@ public struct PathWalker {
         ) { located in
             try self.expansion_children(
                 of: located.value,
+                depth: located.address.depth,
                 timings: &timings,
-                directory_is_empty: &directory_is_empty
+                directory_is_empty: &directory_is_empty,
+                held: &held
             )
         }
 
@@ -249,6 +265,9 @@ public struct PathWalker {
 
         return .init(
             entries: sorted,
+            held: held.sorted {
+                $0.directory.url.path < $1.directory.url.path
+            },
             statistics: .init(
                 totalDuration:
                     Date().timeIntervalSince(
@@ -272,8 +291,10 @@ public struct PathWalker {
 private extension PathWalker {
     func expansion_children(
         of parent: PathWalkExpansionValue,
+        depth: Int,
         timings: inout PathWalkTimingAccumulator,
-        directory_is_empty: inout [URL: Bool]
+        directory_is_empty: inout [URL: Bool],
+        held: inout [PathWalkHold]
     ) throws -> [PathWalkExpansionValue] {
         guard parent.type == .directory else {
             return []
@@ -344,9 +365,56 @@ private extension PathWalker {
             sortedChildren.count
         )
 
+        // Decided from the listing already read: no extra syscalls.
+        let marker: String? =
+            configuration.boundaries.isEmpty
+                || parent.source_url == root
+                ? nil
+                : sortedChildren.lazy
+                    .map(\.url.lastPathComponent)
+                    .first {
+                        configuration.boundaries.contains($0)
+                    }
+
+        let atBoundary =
+            marker != nil
+
+        if let marker {
+            held.append(
+                .init(
+                    directory: makeEntry(
+                        url: parent.url,
+                        depth: depth,
+                        type: .directory
+                    ),
+                    reason: .boundary(marker)
+                )
+            )
+        }
+
         for childEntry in sortedChildren {
             let child =
                 childEntry.url
+
+            if childEntry.kind == .directory || childEntry.kind == .symlink {
+                if configuration.skippingDirectories.contains(
+                    child.lastPathComponent
+                ) {
+                    if configuration.maxDepth.map({ depth < $0 }) ?? true {
+                        held.append(
+                            .init(
+                                directory: makeEntry(
+                                    url: child,
+                                    depth: depth + 1,
+                                    type: .directory
+                                ),
+                                reason: .skipped
+                            )
+                        )
+                    }
+                    continue
+                }
+            }
 
             let targetURL: URL
             let targetKind: FileKind
@@ -396,6 +464,10 @@ private extension PathWalker {
 
             switch targetKind {
             case .directory:
+                guard !atBoundary else {
+                    continue
+                }
+
                 discovered.append(
                     .init(
                         source_url: child,

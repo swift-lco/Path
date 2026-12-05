@@ -1077,6 +1077,85 @@ func test_path_walker() throws {
         "walker maxDepth preserves current depth semantics"
     )
 
+    let skipped = try PathWalker(
+        root: fixture.root,
+        configuration: .init(
+            skippingDirectories: ["nested"]
+        )
+    )
+    .walk()
+
+    try expect(
+        urls(skipped) == expected_urls(
+            fixture.root,
+            fixture.alpha,
+            fixture.rootFile,
+            fixture.childFile
+        ),
+        "walker neither enters nor emits skipped directory names"
+    )
+
+    let bounded = try PathWalker(
+        root: fixture.root,
+        configuration: .init(
+            boundaries: ["child.txt", "root.txt"]
+        )
+    )
+    .walk()
+
+    try expect(
+        urls(bounded) == expected_urls(
+            fixture.root,
+            fixture.alpha,
+            fixture.rootFile,
+            fixture.childFile
+        ),
+        "walker lists a boundary directory's entries but does not descend below it (the root is no boundary)"
+    )
+
+    let skippedReport = try PathWalker(
+        root: fixture.root,
+        configuration: .init(
+            skippingDirectories: ["nested"]
+        )
+    )
+    .report()
+
+    try expect(
+        skippedReport.held.map(\.directory.url.standardizedFileURL) == [fixture.nested.standardizedFileURL]
+            && skippedReport.held.map(\.reason) == [.skipped]
+            && skippedReport.held.first?.directory.depth == 2,
+        "walker reports a skipped directory it found and did not enter"
+    )
+
+    let boundedReport = try PathWalker(
+        root: fixture.root,
+        configuration: .init(
+            boundaries: ["child.txt", "root.txt"]
+        )
+    )
+    .report()
+
+    try expect(
+        boundedReport.held.map(\.directory.url.standardizedFileURL) == [fixture.alpha.standardizedFileURL]
+            && boundedReport.held.map(\.reason) == [.boundary("child.txt")],
+        "walker reports a boundary directory and the entry that made it one"
+    )
+
+    let shallowSkip = try PathWalker(
+        root: fixture.root,
+        configuration: .init(
+            maxDepth: 1,
+            skippingDirectories: ["nested"]
+        )
+    )
+    .report()
+
+    try expect(
+        shallowSkip.held.isEmpty,
+        "walker does not report skipped directories beyond maxDepth"
+    )
+
     let filesOnly = try PathWalker(
         root: fixture.root,
         configuration: .init(
