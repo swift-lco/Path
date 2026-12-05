@@ -1483,6 +1483,7 @@ func run_path_tests() throws {
     try test_path_error_semantics()
     try test_path_access_scan_withholds_denied()
     try test_path_access_walk_reports_withheld()
+    try test_path_component_globs()
 }
 
 do {

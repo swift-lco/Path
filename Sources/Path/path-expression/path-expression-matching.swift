@@ -88,3 +88,33 @@ private extension PathExpression {
         }
     }
 }
+
+extension PathExpression {
+    /// An expression anchored where it is evaluated (`.relative`) with
+    /// pattern syntax, against the components below that anchor: no URLs or
+    /// anchors built per call. Nil when only the general route applies.
+    func matches(
+        componentsBelowAnchor components: [String],
+        type: PathSegmentType
+    ) -> Bool? {
+        guard case .relative = anchor, !pattern.isConcrete else {
+            return nil
+        }
+
+        guard terminalHintMatches(type: type) else {
+            return false
+        }
+
+        let prefix = pattern.staticPrefixStrings
+
+        guard components.count >= prefix.count,
+              components.prefix(prefix.count).elementsEqual(prefix)
+        else {
+            return false
+        }
+
+        return scanPattern.matches(
+            Array(components.dropFirst(prefix.count))
+        )
+    }
+}

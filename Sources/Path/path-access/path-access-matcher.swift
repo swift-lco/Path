@@ -58,6 +58,29 @@ private extension PathAccessMatcher {
         path: DescendantPath,
         type: PathSegmentType?
     ) -> Bool {
+        // Root-anchored patterns: match the components below the root.
+        var components = path.relative.segments.map(\.value)
+
+        if let filetype = path.relative.filetype {
+            if let last = components.popLast() {
+                components.append(last + filetype.component)
+            } else {
+                components.append(filetype.component)
+            }
+        }
+
+        let types: [PathSegmentType] = type.map { [$0] } ?? [.file, .directory]
+        let direct = types.map {
+            expression.matches(
+                componentsBelowAnchor: components,
+                type: $0
+            )
+        }
+
+        if direct.allSatisfy({ $0 != nil }) {
+            return direct.contains(true)
+        }
+
         let anchor = PathAnchor.directoryPath(path.root)
 
         if let type {

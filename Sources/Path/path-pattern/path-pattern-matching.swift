@@ -120,78 +120,96 @@ public extension PathPattern {
         }
     }
 
-    private static func matchComponentPattern(
+    /// A glob over one component: `*` any run, `?` one character,
+    /// `[abc]`, `[a-z]`, `[!x]` a class; everything else literal. Matched
+    /// directly, without compiling a regular expression per call.
+    static func matchComponentPattern(
         _ pattern: String,
         candidate: String
     ) -> Bool {
-        let regexString = componentRegex(for: pattern)
+        let p = Array(pattern)
+        let s = Array(candidate)
+        var pi = 0
+        var si = 0
+        var star = -1
+        var mark = 0
 
-        guard let regex = try? NSRegularExpression(
-            pattern: regexString,
-            options: []
-        ) else {
+        while si < s.count {
+            if pi < p.count, p[pi] == "*" {
+                star = pi
+                mark = si
+                pi += 1
+                continue
+            }
+
+            if pi < p.count, let next = single(p, at: pi, matching: s[si]) {
+                pi = next
+                si += 1
+                continue
+            }
+
+            if star >= 0 {
+                pi = star + 1
+                mark += 1
+                si = mark
+                continue
+            }
+
             return false
         }
 
-        let range = NSRange(
-            candidate.startIndex..<candidate.endIndex,
-            in: candidate
-        )
-
-        return regex.firstMatch(
-            in: candidate,
-            options: [],
-            range: range
-        ) != nil
-    }
-
-    private static func componentRegex(
-        for pattern: String
-    ) -> String {
-        var regex = "^"
-        var index = pattern.startIndex
-        var inCharacterClass = false
-
-        while index < pattern.endIndex {
-            let character = pattern[index]
-
-            switch character {
-            case "*":
-                regex += inCharacterClass ? "*" : ".*"
-
-            case "?":
-                regex += inCharacterClass ? "?" : "."
-
-            case "[":
-                inCharacterClass = true
-                regex += "["
-
-                let next = pattern.index(after: index)
-
-                if next < pattern.endIndex, pattern[next] == "!" {
-                    regex += "^"
-                    index = next
-                }
-
-            case "]":
-                inCharacterClass = false
-                regex += "]"
-
-            case "\\", ".", "+", "(", ")", "{", "}", "|", "^", "$":
-                if inCharacterClass {
-                    regex += String(character)
-                } else {
-                    regex += "\\\(character)"
-                }
-
-            default:
-                regex += String(character)
-            }
-
-            index = pattern.index(after: index)
+        while pi < p.count, p[pi] == "*" {
+            pi += 1
         }
 
-        regex += "$"
-        return regex
+        return pi == p.count
+    }
+
+    /// The pattern position after one character at `index` matching
+    /// `character`, or nil.
+    private static func single(
+        _ p: [Character],
+        at index: Int,
+        matching character: Character
+    ) -> Int? {
+        switch p[index] {
+        case "?":
+            return index + 1
+
+        case "[":
+            var k = index + 1
+            let negated = k < p.count && p[k] == "!"
+
+            if negated {
+                k += 1
+            }
+
+            guard let close = p[k...].firstIndex(of: "]") else {
+                // No class: a literal bracket.
+                return character == "[" ? index + 1 : nil
+            }
+
+            var found = false
+            var j = k
+
+            while j < close {
+                if j + 2 < close, p[j + 1] == "-" {
+                    if p[j] <= character, character <= p[j + 2] {
+                        found = true
+                    }
+                    j += 3
+                } else {
+                    if p[j] == character {
+                        found = true
+                    }
+                    j += 1
+                }
+            }
+
+            return found != negated ? close + 1 : nil
+
+        default:
+            return p[index] == character ? index + 1 : nil
+        }
     }
 }
