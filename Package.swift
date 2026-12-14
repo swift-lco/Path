@@ -25,8 +25,7 @@ let package = Package(
         .swift_lco.IO,
         .swift_lco.FileTypes,
         .swift_lco.Primitives,
-        .swift_lco.Methods,
-        .swift_webc.ProtocolComponents,
+        .swift_lco.URI,
         .swift_langs.Parsing,
         .swift_lco.Position,
         .swift_lco.Difference,
@@ -48,9 +47,7 @@ let package = Package(
             name: "PathWeb",
             dependencies: [
                 "Path",
-                .swift_lco.Errors,
-                .swift_lco.Methods,
-                .swift_webc.ProtocolComponents,
+                .swift_lco.URI,
             ]
         ),
         .target(
@@ -240,14 +237,13 @@ enum DependencyCatalog {
 enum Catalogs {
     static let swift_lco = SwiftLcoCatalog()
     static let swift_langs = SwiftLangsCatalog()
-    static let swift_webc = SwiftWebcCatalog()
 }
 
 struct SwiftLcoCatalog {
     let IO = DependencyCatalog.Ref("IO")
     let FileTypes = DependencyCatalog.Ref("FileTypes")
     let Primitives = DependencyCatalog.Ref("Primitives")
-    let Methods = DependencyCatalog.Ref("Methods")
+    let URI = DependencyCatalog.Ref("URI")
     let Position = DependencyCatalog.Ref("Position")
     let Difference = DependencyCatalog.Ref("Difference")
     let Errors = DependencyCatalog.Ref("Errors")
@@ -255,10 +251,6 @@ struct SwiftLcoCatalog {
 
 struct SwiftLangsCatalog {
     let Parsing = DependencyCatalog.Ref("Parsing")
-}
-
-struct SwiftWebcCatalog {
-    let ProtocolComponents = DependencyCatalog.Ref("ProtocolComponents")
 }
 
 extension Package.Dependency {
@@ -275,13 +267,6 @@ extension Package.Dependency {
             catalog: Catalogs.swift_langs
         )
     }
-
-    static var swift_webc: DependencyCatalog.PackageNamespace<SwiftWebcCatalog> {
-        .init(
-            source: .init(owner: "swift-webc"),
-            catalog: Catalogs.swift_webc
-        )
-    }
 }
 
 extension Target.Dependency {
@@ -296,13 +281,6 @@ extension Target.Dependency {
         .init(
             source: .init(owner: "swift-langs"),
             catalog: Catalogs.swift_langs
-        )
-    }
-
-    static var swift_webc: DependencyCatalog.ProductNamespace<SwiftWebcCatalog> {
-        .init(
-            source: .init(owner: "swift-webc"),
-            catalog: Catalogs.swift_webc
         )
     }
 }

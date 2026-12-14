@@ -1,5 +1,5 @@
 {
-  "originHash" : "10f6f164b49551831f0a270ebbef89f35a71b903bb513ce62266a26a479db7aa",
+  "originHash" : "82223cfbff10f260306a41e3d639cbde31938a13d5602c690af4765157bb9f39",
   "pins" : [
     {
       "identity" : "atomos",
@@ -83,15 +83,6 @@
       }
     },
     {
-      "identity" : "methods",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-lco/Methods.git",
-      "state" : {
-        "branch" : "master",
-        "revision" : "1515097c5409bb8eb61d93c54ce0db966a98f66b"
-      }
-    },
-    {
       "identity" : "parsing",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swift-langs/Parsing.git",
@@ -119,15 +110,6 @@
       }
     },
     {
-      "identity" : "protocolcomponents",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-webc/ProtocolComponents.git",
-      "state" : {
-        "branch" : "master",
-        "revision" : "e7a14cb15fccdf57e362f569e5683c639f78ab47"
-      }
-    },
-    {
       "identity" : "schema",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/leviouwendijk/Schema.git",
@@ -143,6 +125,15 @@
       "state" : {
         "branch" : "master",
         "revision" : "89b38e4691c17c2328b8eb6dde5618d144266f73"
+      }
+    },
+    {
+      "identity" : "uri",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swift-lco/URI.git",
+      "state" : {
+        "branch" : "master",
+        "revision" : "a413eefcae70a58c0d620ee483e96fcad53b82c4"
       }
     }
   ],

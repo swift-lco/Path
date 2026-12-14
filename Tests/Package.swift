@@ -18,6 +18,14 @@ let package = Package(
         .swift_lco.Primitives,
         .swift_lco.Difference,
         .swift_lco.Errors,
+        .package(
+            url: "https://github.com/swift-lco/FileTypes.git",
+            branch: "master"
+        ),
+        .package(
+            url: "https://github.com/swift-lco/URI.git",
+            branch: "master"
+        ),
         .package(path: ".."),
     ],
     targets: [
@@ -26,6 +34,9 @@ let package = Package(
             dependencies: [
                 .product(name: "Path", package: "Path"),
                 .product(name: "PathParsing", package: "Path"),
+                .product(name: "PathWeb", package: "Path"),
+                .product(name: "URI", package: "URI"),
+                .product(name: "FileTypes", package: "FileTypes"),
                 .swift_lco.IO,
                 .swift_lco.Primitives,
                 .swift_lco.Difference,
