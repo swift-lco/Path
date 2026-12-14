@@ -582,10 +582,12 @@ public extension PathAccessController {
                     link.url.path.count
                 )
             )
+            // Kernel order: a `..` after a link in the target applies to the
+            // link's destination, so the target is never collapsed as text.
             let destination = FileSystem.default.resolve(
-                URL(
-                    fileURLWithPath: link.destination.path + rest
-                ).standardizedFileURL
+                link.destination(
+                    appending: rest
+                )
             )
 
             guard let next = located(
